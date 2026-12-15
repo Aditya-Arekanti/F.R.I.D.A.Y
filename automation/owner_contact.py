@@ -110,12 +110,25 @@ class OwnerContactManager:
         return self._send({"action": "cancel_wakeup", "event_id": str(event_id)[:100]})
 
     def audio_token(self):
-        """Fetch the companion's per-install audio token over its loopback control socket."""
-        result = self._send({"action": "audio_token"})
-        token = str(result.get("audio_token") or "")
-        if len(token) < 24:
-            raise RuntimeError("Android companion did not provide a valid call-audio token.")
-        return token
+        """Fetch the Android token, retrying while its local control service starts."""
+        last_error = None
+        for attempt in range(6):
+            try:
+                result = self._send({"action": "audio_token"})
+                token = str(result.get("audio_token") or "")
+                if len(token) < 24:
+                    raise RuntimeError(
+                        "Android companion did not provide a valid call-audio token."
+                    )
+                return token
+            except OSError as exc:
+                last_error = exc
+                if attempt < 5:
+                    time.sleep(0.25 * (attempt + 1))
+
+        raise RuntimeError(
+            "Android control service was not ready; audio token request failed."
+        ) from last_error
 
     def status(self):
         try:

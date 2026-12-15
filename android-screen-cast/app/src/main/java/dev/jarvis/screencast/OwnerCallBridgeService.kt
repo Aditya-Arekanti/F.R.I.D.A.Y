@@ -11,6 +11,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.IBinder
 import org.json.JSONObject
+import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.Executors
@@ -18,91 +19,117 @@ import java.util.concurrent.Executors
 class OwnerCallBridgeService : Service() {
     companion object {
         const val ACTION_START = "dev.jarvis.screencast.owner.START"
-        const val ACTION_ALARM_CALL = "dev.jarvis.screencast.owner.ALARM_CALL"
-        private const val CHANNEL = "jarvis_owner_bridge"
+        const val EXTRA_MESSAGE = "dev.jarvis.screencast.owner.MESSAGE"
+        private const val CHANNEL = "friday_owner_bridge"
         private const val FOREGROUND_ID = 21343
         private const val PORT = 21345
     }
+
     @Volatile private var running = false
-    private var server: ServerSocket? = null
+    @Volatile private var server: ServerSocket? = null
     private val workers = Executors.newSingleThreadExecutor()
 
     override fun onCreate() {
         super.onCreate()
-        // PhoneAccount registration is performed and guarded by MainActivity
-        // before this service is started. Do not repeat it here: unsupported
-        // Telecom implementations must not crash the foreground service.
+
         if (Build.VERSION.SDK_INT >= 26) {
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            nm.createNotificationChannel(NotificationChannel(
-                CHANNEL, "FRIDAY calling service", NotificationManager.IMPORTANCE_LOW
-            ))
+            nm.createNotificationChannel(
+                NotificationChannel(
+                    CHANNEL,
+                    "FRIDAY local audio bridge",
+                    NotificationManager.IMPORTANCE_LOW
+                )
+            )
         }
-        val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL)
-            else Notification.Builder(this)
-        startForeground(FOREGROUND_ID, builder
-            .setSmallIcon(android.R.drawable.sym_call_incoming)
-            .setContentTitle("FRIDAY calling ready")
-            .setContentText("Local owner-call bridge is active")
-            .setOngoing(true).build())
-        running = true
-        workers.execute { listen() }
+
+        val builder = if (Build.VERSION.SDK_INT >= 26) {
+            Notification.Builder(this, CHANNEL)
+        } else {
+            Notification.Builder(this)
+        }
+
+        startForeground(
+            FOREGROUND_ID,
+            builder.setSmallIcon(android.R.drawable.ic_lock_idle_lock)
+                .setContentTitle("FRIDAY audio bridge")
+                .setContentText("Local voice-session control is active")
+                .setOngoing(true)
+                .build()
+        )
+
+        // Bind before returning from service creation so the socket is ready
+        // before Termux asks for the audio token.
+        try {
+            server = ServerSocket(
+                PORT,
+                8,
+                InetAddress.getByName("127.0.0.1")
+            )
+            running = true
+            workers.execute { listen() }
+        } catch (error: Exception) {
+            android.util.Log.e("FRIDAY-BRIDGE", "Could not bind local control socket", error)
+            stopSelf()
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_ALARM_CALL) {
-            val message = intent.getStringExtra(JarvisConnectionService.EXTRA_MESSAGE)
-                ?: "FRIDAY wake-up call."
-            JarvisConnectionService.incomingCall(this, message, "scheduled_wakeup")
-        }
         return START_STICKY
     }
 
     private fun listen() {
         try {
-            server = ServerSocket(PORT, 8, java.net.InetAddress.getByName("127.0.0.1"))
             while (running) {
                 val socket = server?.accept() ?: break
                 handle(socket)
             }
         } catch (error: Exception) {
-            if (running) android.util.Log.e("FRIDAY-CALL", "Local call socket stopped", error)
+            if (running) {
+                android.util.Log.e("FRIDAY-BRIDGE", "Local control socket stopped", error)
+            }
         }
     }
 
     private fun handle(socket: Socket) {
         socket.use { client ->
             client.soTimeout = 3000
-            val line = client.getInputStream().bufferedReader(Charsets.UTF_8).readLine()
+            val line = client.getInputStream()
+                .bufferedReader(Charsets.UTF_8)
+                .readLine()
+
             val request = JSONObject(line ?: "{}")
             val response = when (request.optString("action")) {
+                // Keep the Python API compatible, but deliver a real notification.
                 "call" -> {
-                    val ok = JarvisConnectionService.incomingCall(
-                        this,
-                        request.optString("message", "FRIDAY has an update."),
-                        request.optString("reason", "assistant_update")
-                    )
-                    JSONObject().put("ok", ok).put("accepted", ok)
+                    val message = request.optString("message", "FRIDAY has an update.")
+                    OwnerAlertNotifications.show(this, message, "FRIDAY alert")
+                    JSONObject().put("ok", true).put("accepted", true)
                 }
                 "schedule_wakeup" -> scheduleWakeup(request)
                 "cancel_wakeup" -> cancelWakeup(request.optString("event_id"))
-                "audio_token" -> JSONObject().put("ok", true).put("audio_token", JarvisConnectionService.audioToken(this))
-                "status" -> JSONObject().put("ok", true).put("available", true)
-                else -> JSONObject().put("ok", false).put("error", "unknown_action")
+                "audio_token" -> JSONObject()
+                    .put("ok", true)
+                    .put("audio_token", OwnerAudioToken.get(this))
+                "status" -> JSONObject()
+                    .put("ok", true)
+                    .put("available", true)
+                else -> JSONObject()
+                    .put("ok", false)
+                    .put("error", "unknown_action")
             }
-            client.getOutputStream().bufferedWriter(Charsets.UTF_8).use {
-                it.write(response.toString())
-                it.write("\n")
-                it.flush()
-            }
+
+            val writer = client.getOutputStream().bufferedWriter(Charsets.UTF_8)
+            writer.write(response.toString())
+            writer.write("\n")
+            writer.flush()
         }
     }
 
     private fun wakeIntent(eventId: String, message: String): PendingIntent {
         val intent = Intent(this, OwnerCallAlarmReceiver::class.java).apply {
             action = "dev.jarvis.screencast.owner.WAKE"
-            putExtra("event_id", eventId)
-            putExtra(JarvisConnectionService.EXTRA_MESSAGE, message)
+            putExtra(EXTRA_MESSAGE, message)
         }
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or
             (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
@@ -111,13 +138,24 @@ class OwnerCallBridgeService : Service() {
 
     private fun scheduleWakeup(request: JSONObject): JSONObject {
         val at = (request.optDouble("at_epoch", 0.0) * 1000.0).toLong()
-        if (at <= System.currentTimeMillis()) return JSONObject().put("ok", false).put("error", "time_must_be_future")
-        val id = request.optString("event_id", "jarvis-wakeup")
-        val message = request.optString("message", "FRIDAY wake-up call.")
+        if (at <= System.currentTimeMillis()) {
+            return JSONObject().put("ok", false).put("error", "time_must_be_future")
+        }
+
+        val id = request.optString("event_id", "friday-wakeup")
+        val message = request.optString("message", "Your scheduled FRIDAY reminder.")
         val alarm = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+
         return try {
-            alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, wakeIntent(id, message))
-            JSONObject().put("ok", true).put("scheduled", true).put("at_epoch", at / 1000)
+            alarm.setExactAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                at,
+                wakeIntent(id, message)
+            )
+            JSONObject()
+                .put("ok", true)
+                .put("scheduled", true)
+                .put("at_epoch", at / 1000)
         } catch (error: Exception) {
             JSONObject().put("ok", false).put("error", error.javaClass.simpleName)
         }
@@ -133,7 +171,10 @@ class OwnerCallBridgeService : Service() {
 
     override fun onDestroy() {
         running = false
-        try { server?.close() } catch (_: Exception) {}
+        try {
+            server?.close()
+        } catch (_: Exception) {
+        }
         workers.shutdownNow()
         stopForeground(true)
         super.onDestroy()

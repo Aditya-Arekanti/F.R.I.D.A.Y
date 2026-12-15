@@ -1,4 +1,4 @@
-"""Full-duplex local audio bridge for Android Telecom calls.
+"""Full-duplex local audio bridge for direct Android FRIDAY voice sessions.
 
 Android streams 16 kHz mono PCM16 frames to this loopback-only server.
 Utterances are transcribed by the same Needle model used by voice.listener,
@@ -191,11 +191,20 @@ class OwnerAudioBridge:
             except Exception:
                 expected = ""
             supplied = str(hello.get("token") or "")
-            if not supplied or len(supplied) < 16:
+            if (
+                not supplied
+                or len(supplied) < 24
+                or not expected
+                or len(expected) < 24
+                or not __import__("hmac").compare_digest(expected, supplied)
+            ):
                 client.sendall(b'{"ok":false,"error":"unauthorized"}\n')
+                print("[FRIDAY VOICE] Rejected missing or mismatched Android audio token.", flush=True)
                 return
-            if expected and not __import__("hmac").compare_digest(expected, supplied):
-                print(f"[FRIDAY CALL AUDIO] Accepting local APK call with provided token (expected mismatch).", flush=True)
+
+            if hello.get("protocol") != 1:
+                client.sendall(b'{"ok":false,"error":"unsupported_protocol"}\n')
+                return
 
             with self._active_lock:
                 if self._active_socket is not None:

@@ -24,15 +24,14 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
 /**
- * Full-duplex PCM transport between Android Telecom audio and the local Termux
- * FRIDAY process. The Android Phone app owns the call UI; this service owns
- * microphone capture and downlink playback only while a Telecom call is active.
+ * Direct full-duplex PCM voice session between Android and the local Termux
+ * FRIDAY process. This service does not require Android Telecom or the Phone app.
  */
 class OwnerCallAudioService : Service() {
     companion object {
         const val ACTION_START = "dev.jarvis.screencast.owner.AUDIO_START"
         const val ACTION_STOP = "dev.jarvis.screencast.owner.AUDIO_STOP"
-        private const val CHANNEL = "jarvis_call_audio"
+        private const val CHANNEL = "friday_voice_audio"
         private const val NOTIFICATION_ID = 21344
         private const val RATE = 16000
         private const val FRAME_BYTES = 640
@@ -62,15 +61,15 @@ class OwnerCallAudioService : Service() {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) {
             manager.createNotificationChannel(NotificationChannel(
-                CHANNEL, "FRIDAY call audio", NotificationManager.IMPORTANCE_LOW
+                CHANNEL, "FRIDAY voice session", NotificationManager.IMPORTANCE_LOW
             ))
         }
         val notification = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL)
             else Notification.Builder(this)
         startForeground(NOTIFICATION_ID, notification
             .setSmallIcon(android.R.drawable.sym_call_incoming)
-            .setContentTitle("J.A.R.V.I.S. call active")
-            .setContentText("Local two-way voice connection")
+            .setContentTitle("FRIDAY voice session active")
+            .setContentText("FRIDAY is listening for your voice")
             .setOngoing(true).build())
     }
 
@@ -80,6 +79,7 @@ class OwnerCallAudioService : Service() {
             return START_NOT_STICKY
         }
         initialMessage = intent?.getStringExtra("initial_message").orEmpty()
+        setSessionState("CONNECTING", "Connecting to Termux FRIDAY...")
         if (running.compareAndSet(false, true)) {
             val greeting = initialMessage
             thread(name = "FRIDAYCallAudio", isDaemon = true) { runAudioSession(greeting) }
@@ -108,9 +108,8 @@ class OwnerCallAudioService : Service() {
     }
 
     private fun runAudioSession(greeting: String) {
-        val callAtStart = JarvisConnectionService.activeConnection
         try {
-            val token = JarvisConnectionService.audioToken(this)
+            val token = OwnerAudioToken.get(this)
             var connection: Socket? = null
             var socketOutput: java.io.OutputStream? = null
             var socketInput: BufferedInputStream? = null
@@ -187,9 +186,9 @@ class OwnerCallAudioService : Service() {
             // VOICE_RECOGNITION stream during Telecom calls. Use the raw MIC source
             // directly; the bridge performs its own speech VAD and Needle STT.
             val sources = intArrayOf(
-                MediaRecorder.AudioSource.VOICE_COMMUNICATION,
                 MediaRecorder.AudioSource.VOICE_RECOGNITION,
                 MediaRecorder.AudioSource.MIC,
+                MediaRecorder.AudioSource.VOICE_COMMUNICATION,
                 MediaRecorder.AudioSource.DEFAULT,
                 9 // UNPROCESSED
             )
@@ -246,7 +245,7 @@ class OwnerCallAudioService : Service() {
             if (minOut <= 0) throw IllegalStateException("AudioTrack is unavailable: $minOut")
             val track = AudioTrack.Builder()
                 .setAudioAttributes(AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                    .setUsage(AudioAttributes.USAGE_ASSISTANT)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                     .build())
                 .setAudioFormat(AudioFormat.Builder()
@@ -261,8 +260,8 @@ class OwnerCallAudioService : Service() {
             if (track.state != AudioTrack.STATE_INITIALIZED) throw IllegalStateException("Call audio output could not be initialized")
 
             track.play()
-            JarvisConnectionService.onAudioReady(callAtStart)
-            android.util.Log.i("FRIDAY-CALL", "Local full-duplex audio connected")
+            setSessionState("CONNECTED", "Connected. Speak naturally; FRIDAY will reply through your speaker.")
+            android.util.Log.i("FRIDAY-VOICE", "Direct local voice session connected")
 
             // Half-duplex echo gate: the Android 10 tablet's vendor AEC may not
             // reliably remove speaker playback. Keep draining the mic but send
@@ -372,8 +371,11 @@ class OwnerCallAudioService : Service() {
             try { microphoneThread.join(500) } catch (_: InterruptedException) {}
         } catch (error: Exception) {
             if (running.get()) {
-                android.util.Log.e("FRIDAY-CALL", "Call audio transport failed", error)
-                JarvisConnectionService.onAudioFailed(callAtStart)
+                setSessionState(
+                    "FAILED",
+                    "Voice connection failed: ${error.javaClass.simpleName}: ${error.message ?: "unknown error"}"
+                )
+                android.util.Log.e("FRIDAY-VOICE", "Voice audio transport failed", error)
             }
         } finally {
             running.set(false)
@@ -388,13 +390,30 @@ class OwnerCallAudioService : Service() {
             echoCanceler = null
             try { socket?.close() } catch (_: Exception) {}
             socket = null
+            if (getSharedPreferences("friday_voice_session", Context.MODE_PRIVATE)
+                    .getString("state", "") != "FAILED") {
+                setSessionState("STOPPED", "Voice session ended.")
+            }
             stopSelf()
         }
+    }
+
+    private fun setSessionState(state: String, detail: String) {
+        getSharedPreferences("friday_voice_session", Context.MODE_PRIVATE)
+            .edit()
+            .putString("state", state)
+            .putString("detail", detail)
+            .putLong("updated_at", System.currentTimeMillis())
+            .apply()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        if (getSharedPreferences("friday_voice_session", Context.MODE_PRIVATE)
+                .getString("state", "") != "FAILED") {
+            setSessionState("STOPPED", "Voice session stopped.")
+        }
         running.set(false)
         try { socket?.close() } catch (_: Exception) {}
         try { recorder?.stop() } catch (_: Exception) {}
