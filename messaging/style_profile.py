@@ -19,7 +19,7 @@ def message_style_config():
 def style_instructions(context="outbound"):
     cfg = message_style_config()
     style_rules = {
-        "mirror": "Naturally mirror the account owner's usual wording and energy without copying every typo.",
+        "mirror": "Naturally mirror the person's usual wording and energy without copying every typo.",
         "casual": "Use relaxed, natural, concise everyday language.",
         "genz": "Use contemporary Gen Z casual wording only when it fits the recipient and situation; slang such as 'damnnn' or 'gng' is an example, not a requirement. Do not force slang into every sentence.",
         "friendly": "Use warm, approachable, clear wording without excessive slang.",

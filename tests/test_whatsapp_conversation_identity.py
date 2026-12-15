@@ -44,7 +44,7 @@ class WhatsAppConversationIdentityTests(unittest.TestCase):
 
         prompt = worker.fast_agent._groq_post.call_args.args[0]["messages"][0]["content"]
         self.assertIn("AI assistant for Suyog", prompt)
-        self.assertIn("Do not call the person you assist 'the account owner'", prompt)
+        self.assertIn("otherwise use neutral wording", prompt)
         self.assertIn("Maintain topic continuity", prompt)
         self.assertIn("one or two concrete next steps", prompt)
         self.assertIn("Do not escalate ordinary ambiguity", prompt)

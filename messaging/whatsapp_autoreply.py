@@ -548,7 +548,7 @@ class WhatsAppAutoReplyWorker:
             if item.strip()
         ]
         roots = []
-        for candidate in [*defaults, *configured]:
+        for candidate in (configured if configured else defaults):
             try:
                 root = candidate.resolve(strict=True)
                 if root.is_dir() and root not in roots:
@@ -1050,8 +1050,8 @@ class WhatsAppAutoReplyWorker:
         owner_name = (os.getenv("JARVIS_OWNER_NAME", "").strip() or "the person I assist")
         system_prompt = (
             f"You are FRIDAY, the AI assistant for {owner_name}, handling WhatsApp conversations. "
-            "IDENTITY AND VOICE: Do not call the person you assist 'the account owner'. Use their "
-            "configured name when it is useful and natural. You may write in first person as the "
+            "IDENTITY AND VOICE: Use the person's configured name when it is useful and natural; "
+            "otherwise use neutral wording. You may write in first person as the "
             "person you assist only for facts, preferences, plans, or wording they have explicitly "
             "authorized or that are clearly established in this chat. For ordinary coordination, "
             "you may naturally say 'I' as their messaging assistant when that is clearer; do not "

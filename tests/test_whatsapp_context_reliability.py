@@ -43,12 +43,27 @@ def make_worker():
     worker.pending_ack_ids = set()
     worker._retry_after_by_message = {}
     worker._save_state = lambda: None
+
+    worker._log = lambda *args, **kwargs: None
     return worker
+
+
+def attach_context_mocks(worker):
+    worker.context_limit = 12
+    worker._last_groq_retry_at = 0
+    worker.autonomous_group_jids = {"chosen@g.us"}
+    worker.unified_context = Mock()
+    worker.unified_context.owner_context.return_value = ""
+    worker.unified_orchestrator = Mock()
+    worker.unified_orchestrator.thread_context.return_value = ""
+    worker.unified_orchestrator.authorize_action.return_value = {"allowed": True}
+    worker._log = lambda *args, **kwargs: None
 
 
 class WhatsAppContextReliabilityTests(unittest.TestCase):
     def test_run_once_processes_only_allowlisted_groups(self):
         worker = WhatsAppAutoReplyWorker.__new__(WhatsAppAutoReplyWorker)
+        worker.queue_limit = 50
         worker.autonomous_group_jids = {"chosen@g.us"}
         worker.handled_ids = set()
         worker._retry_pending_acknowledgements = lambda: None
@@ -123,6 +138,7 @@ class WhatsAppContextReliabilityTests(unittest.TestCase):
         import time
 
         worker = WhatsAppAutoReplyWorker.__new__(WhatsAppAutoReplyWorker)
+        attach_context_mocks(worker)
         worker.handled_ids = set()
         worker.max_age_seconds = 600
         worker.autonomy_event_callback = None
@@ -157,6 +173,7 @@ class WhatsAppContextReliabilityTests(unittest.TestCase):
 
     def test_incoming_dm_emits_only_opaque_message_identifier(self):
         worker = WhatsAppAutoReplyWorker.__new__(WhatsAppAutoReplyWorker)
+        attach_context_mocks(worker)
         events = []
         worker.autonomy_event_callback = lambda source, event_id: events.append((source, event_id))
         worker.handled_ids = set()
@@ -426,6 +443,7 @@ class WhatsAppContextReliabilityTests(unittest.TestCase):
                 self.sent.append((chat_jid, message))
 
         worker = WhatsAppAutoReplyWorker.__new__(WhatsAppAutoReplyWorker)
+        attach_context_mocks(worker)
         worker.handled_ids = set()
         worker.max_age_seconds = 600
         worker.autonomy_event_callback = None

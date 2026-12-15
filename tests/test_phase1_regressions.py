@@ -50,13 +50,13 @@ class Phase1IntegrationTests(unittest.TestCase):
     def test_cli_prompt_stays_responsive_to_voice_commands(self):
         root = __import__("pathlib").Path(__file__).resolve().parents[1]
         source = (root / "jarvis.py").read_text(encoding="utf-8")
-        start = source.index("async def _read_prompt_async():")
+        start = source.index("async def _read_prompt_async(working=False):")
         end = source.index("# MAIN (plain terminal CLI)", start)
         prompt_reader = source[start:end]
         self.assertIn("prompt_async", prompt_reader)
         self.assertIn("voice_command_queue.get_nowait()", prompt_reader)
         self.assertIn("asyncio.sleep(0.08)", prompt_reader)
-        self.assertIn("patch_stdout()", prompt_reader)
+        self.assertIn("prompt_task.cancel()", prompt_reader)
         self.assertIn("_cli_pending_text", prompt_reader)
         self.assertNotIn('input("YOU  > ")', prompt_reader)
 

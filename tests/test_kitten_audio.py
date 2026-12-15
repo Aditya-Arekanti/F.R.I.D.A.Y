@@ -40,10 +40,10 @@ def test_kitten_sentence_and_final_punctuation_get_audible_pauses():
     sentence_pause = round(24000 * KITTEN_SENTENCE_PAUSE_MS / 1000.0)
     terminal_pause = round(24000 * KITTEN_TERMINAL_PAUSE_MS / 1000.0)
 
-    assert audio[:4].tolist() == [0.1, 0.2, 0.3, 0.4]
+    assert np.allclose(audio[:4], [0.1, 0.2, 0.3, 0.4])
     assert np.all(audio[4:4 + sentence_pause] == 0.0)
     second_start = 4 + sentence_pause
-    assert audio[second_start:second_start + 4].tolist() == [0.1, 0.2, 0.3, 0.4]
+    assert np.allclose(audio[second_start:second_start + 4], [0.1, 0.2, 0.3, 0.4])
     assert np.all(audio[second_start + 4:] == 0.0)
     assert audio.size == 8 + sentence_pause + terminal_pause
     assert chunk_count == 4
@@ -61,7 +61,7 @@ def test_single_full_stop_gets_terminal_silence():
         OneSentenceModel(), "Ready.", voice="otis", language="en", speed=1.0
     )
     terminal_pause = round(24000 * KITTEN_TERMINAL_PAUSE_MS / 1000.0)
-    assert audio[:2].tolist() == [0.1, 0.2]
+    assert np.allclose(audio[:2], [0.1, 0.2])
     assert audio.size == 2 + terminal_pause
     assert np.all(audio[2:] == 0.0)
 

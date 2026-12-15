@@ -19,8 +19,22 @@ def test_oauth_state_is_single_use_and_token_is_private(tmp_path, monkeypatch):
     assert flow["state"]
     with pytest.raises(PermissionError):
         client.complete(code="abc", state="wrong")
+    class _TokenResponse:
+        status_code = 200
+
+        @staticmethod
+        def json():
+            return {"access_token": "test-access-token", "refresh_token": "test-refresh-token"}
+
+    monkeypatch.setattr(
+        "integrations.oauth.requests.post",
+        lambda *args, **kwargs: _TokenResponse(),
+    )
+    result = client.complete(code="abc", state=flow["state"])
+    assert result["connected"] is True
     with pytest.raises(PermissionError):
         client.complete(code="abc", state=flow["state"])
+
     store.put("example", {"access_token": "secret", "refresh_token": "refresh"})
     assert store.get("example")["access_token"] == "secret"
     if os.name == "posix":

@@ -59,7 +59,7 @@ class FastAgent:
                 if allow_local_fallback and router.fallback_provider() == "local":
                     return router.post(payload, provider="local", timeout=min(timeout, 15))
                 raise
-            if response.status_code != 200 and allow_local_fallback and router.fallback_provider() == "local":
+            if response.status_code not in (200, 429) and allow_local_fallback and router.fallback_provider() == "local":
                 return router.post(payload, provider="local", timeout=min(timeout, 15))
             return response
         return router.post(payload, provider=provider, timeout=min(timeout, 30))
@@ -69,7 +69,7 @@ class FastAgent:
         """Conservatively identify requests that may cause external side effects."""
         text = FastAgent._live_user_request(prompt)
         return bool(re.search(
-            r"\b(send|whatsapp|email|call|set alarm|set timer|launch|open|play|pause|"
+            r"\b(send|whatsapp|email|call|alarm|timer|set alarm|set timer|launch|open|play|pause|"
             r"tap|click|swipe|screen control|turn on|turn off|enable|disable|install|"
             r"uninstall|delete|remove|create|edit|modify|execute|run|terminal|termux|"
             r"schedule|cancel|restart|start|stop|build|compile|git|repository|repo|"
@@ -2681,6 +2681,11 @@ class FastAgent:
                 if count == 0:
                     return "Your Gmail inbox had no unread messages to mark as read."
                 return f"Done. I marked {count} unread messages in your Gmail inbox as read."
+            if name == "whatsapp_send" and result.get("status") == "SENT":
+                return (
+                    "Done. WhatsApp confirmed that your message to "
+                    f"{result.get('to') or 'the recipient'} was sent."
+                )
             if name == "email_send":
                 return "The email tool confirmed that the message was sent successfully."
             if name == "email_bulk_delete":
