@@ -37,7 +37,7 @@ class PersistentCodingSession:
         self.timeout = timeout
         self.popen_factory = subprocess.Popen if popen_factory is None else popen_factory
         self.process = None
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()
         self.reader_thread = None
         self.running = False
         self.current_output = []
