@@ -10,44 +10,42 @@ When the Accessibility Service is enabled, FRIDAY can inspect the foreground app
 
 The calling path is entirely on this Android device. It does not use a SIM
 for the FRIDAY conversation, a carrier number, a public VoIP service, or a
-remote call provider. FRIDAY registers a Telecom ConnectionService as both a
-local call provider and a SIM call manager.
+remote call provider. FRIDAY registers only a local Telecom call provider
+using CAPABILITY_CALL_PROVIDER. It is NOT a SIM call manager and never
+intercepts or proxies ordinary carrier SIM calls.
 
 ### One-time setup
 
 1. Install and open this companion app.
 2. Tap **Enable FRIDAY Phone calls** and grant microphone permission.
 3. Tap **Open calling-account settings** and enable **J.A.R.V.I.S.**
-4. In Android's system calling settings, select **J.A.R.V.I.S.** as the
-   **SIM call manager** (the wording/location varies by manufacturer).
-5. Keep your SIM as the default outgoing phone account. Do not set FRIDAY as
-   the global outgoing account.
+4. Keep your normal SIM selected as the default outgoing account.
+   Never select J.A.R.V.I.S./FRIDAY as the SIM call manager.
+   Enable only the local FRIDAY call account if Android lists it.
 6. Tap **Create FRIDAY Phone contact** and allow contacts access. This creates
    or updates a contact named **FRIDAY**, with reserved virtual number
    **+1 202-555-0147**.
 7. Keep the FRIDAY Termux process running. The companion's foreground bridge
    service must remain enabled for incoming call alerts.
 
+Microphone permission is needed for local call audio. Contacts
+permissions are needed only to create or update the FRIDAY contact.
+Accessibility permission is separate and is not required for calling.
+
 ### Calling FRIDAY from the Phone app
 
 - Open the normal Phone app, search for **FRIDAY**, and tap Call.
-- When FRIDAY is selected as the SIM call manager, Telecom sends outgoing
-  SIM calls through the FRIDAY ConnectionService first.
-- Calls to the reserved FRIDAY virtual number are handled locally by FRIDAY;
-  they do not get sent to the SIM.
-- Every other outgoing call is delegated to the originally selected SIM via
-  Telecom's createRemoteOutgoingConnection API.
-- Incoming SIM calls are delegated back to the SIM via
-  createRemoteIncomingConnection. FRIDAY-originated incoming calls continue
-  to use the local FRIDAY call connection.
+- Use the local FRIDAY call account only for the FRIDAY contact/conversation.
+- The local provider validates the destination and refuses numbers other
+  than the reserved FRIDAY number.
+- Ordinary carrier calls must continue to use the phone's normal SIM account.
+- FRIDAY does not intercept, route, or proxy incoming or outgoing SIM calls.
 - The companion's **Open Phone app with FRIDAY number** shortcut opens the
   stock dialer with the local number prefilled; it does not place the call.
 
-Android's ConnectionService API explicitly supports this connection-manager
-pattern: the manager receives the original SIM PhoneAccount in the request
-and can create a RemoteConnection to proxy the call to that SIM. This avoids
-the unsupported CallRedirectionService.redirectCall() path, which cannot
-target an app-provided VoIP PhoneAccount.
+The companion deliberately does not register the
+CAPABILITY_CONNECTION_MANAGER capability. Its PhoneAccount is a local call
+provider only; it is not part of the carrier SIM call path.
 
 ### FRIDAY calling you
 
