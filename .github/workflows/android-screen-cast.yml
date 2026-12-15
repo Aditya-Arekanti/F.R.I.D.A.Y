@@ -2,7 +2,7 @@ name: Build FRIDAY Android Device Companion
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "audit/**"]
     paths:
       - "android-screen-cast/**"
       - ".github/workflows/android-screen-cast.yml"
