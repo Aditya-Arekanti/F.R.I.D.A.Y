@@ -22,10 +22,10 @@ intercepts or proxies ordinary carrier SIM calls.
 4. Keep your normal SIM selected as the default outgoing account.
    Never select J.A.R.V.I.S./FRIDAY as the SIM call manager.
    Enable only the local FRIDAY call account if Android lists it.
-6. Tap **Create FRIDAY Phone contact** and allow contacts access. This creates
+5. Tap **Create FRIDAY Phone contact** and allow contacts access. This creates
    or updates a contact named **FRIDAY**, with reserved virtual number
    **+1 202-555-0147**.
-7. Keep the FRIDAY Termux process running. The companion's foreground bridge
+6. Keep the FRIDAY Termux process running. The companion's foreground bridge
    service must remain enabled for incoming call alerts.
 
 Microphone permission is needed for local call audio. Contacts
