@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">FRIDAY Device Companion</string>
+    <string name="accessibility_description">Allows FRIDAY to perform explicitly requested taps, swipes, text entry, and navigation actions on this device.</string>
+</resources>
