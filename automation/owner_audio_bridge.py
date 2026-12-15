@@ -248,6 +248,8 @@ class OwnerAudioBridge:
                         peak_rms = max(peak_rms, rms)
                         if rms < threshold:
                             preroll.append(frame)
+                            if speech_frames:
+                                silence_frames += 1
                         else:
                             if not speech_frames:
                                 samples.extend(preroll)

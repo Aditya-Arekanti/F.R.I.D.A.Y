@@ -373,6 +373,7 @@ class OwnerCallAudioService : Service() {
         } catch (error: Exception) {
             if (running.get()) {
                 android.util.Log.e("FRIDAY-CALL", "Call audio transport failed", error)
+                JarvisConnectionService.onAudioFailed(callAtStart)
             }
         } finally {
             running.set(false)
