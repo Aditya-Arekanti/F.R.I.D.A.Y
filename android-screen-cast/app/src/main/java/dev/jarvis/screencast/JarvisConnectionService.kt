@@ -186,7 +186,7 @@ class JarvisConnectionService : ConnectionService() {
         init {
             setCallerDisplayName("J.A.R.V.I.S.", TelecomManager.PRESENTATION_ALLOWED)
             setAddress(
-                Uri.fromParts(PhoneAccount.SCHEME_TEL, "+$FRIDAY_NANP", null),
+                Uri.fromParts(PhoneAccount.SCHEME_TEL, "+$JARVIS_NANP", null),
                 TelecomManager.PRESENTATION_ALLOWED
             )
             setAudioModeIsVoip(true)

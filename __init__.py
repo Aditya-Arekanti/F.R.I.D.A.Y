@@ -1,3 +1,1 @@
-from .core import Jarvis
-from .jarvis import is_float_mode
-
+"""FRIDAY source root; keep test discovery free of application startup imports."""

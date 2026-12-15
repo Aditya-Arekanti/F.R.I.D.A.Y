@@ -27,7 +27,7 @@ jobs:
         run: |
           bash -n scripts/install_kitten_tts.sh
           python scripts/smoke_test.py --syntax-only
-          python -m pytest -q tests
+          python -m pytest --import-mode=importlib -q tests
 
   kitten-lightweight-frontend:
     runs-on: ubuntu-latest
