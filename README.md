@@ -656,7 +656,7 @@ JARVIS_TTS_PROVIDER=elevenlabs
 JARVIS_CALL_TTS_PROVIDER=elevenlabs
 ELEVENLABS_API_KEY=your_api_key
 ELEVENLABS_VOICE_ID=your_voice_id
-ELEVENLABS_MODEL_ID=eleven_multilingual_v2
+ELEVENLABS_MODEL_ID=eleven_v3
 ```
 
 3. Restart FRIDAY. To use the cloud voice for normal speech only, set `JARVIS_TTS_PROVIDER=elevenlabs`; to keep the Android voice session local, set `JARVIS_CALL_TTS_PROVIDER=kitten`.
