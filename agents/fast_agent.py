@@ -59,8 +59,17 @@ class FastAgent:
                 if allow_local_fallback and router.fallback_provider() == "local":
                     return router.post(payload, provider="local", timeout=min(timeout, 15))
                 raise
-            if response.status_code not in (200, 429) and allow_local_fallback and router.fallback_provider() == "local":
-                return router.post(payload, provider="local", timeout=min(timeout, 15))
+            if response.status_code != 200 and allow_local_fallback and router.fallback_provider() == "local":
+                # Safe conversational requests may use the configured local model
+                # when Groq is rate-limited. Tool/action requests never enter this
+                # path, so an already-run action cannot be replayed.
+                try:
+                    fallback = router.post(payload, provider="local", timeout=min(timeout, 15))
+                    if fallback.status_code == 200:
+                        print("[FRIDAY AI] Groq unavailable; answered with the configured local model.", flush=True)
+                        return fallback
+                except Exception as exc:
+                    print(f"[FRIDAY AI] Local fallback unavailable: {type(exc).__name__}.", flush=True)
             return response
         return router.post(payload, provider=provider, timeout=min(timeout, 30))
 
@@ -284,8 +293,8 @@ class FastAgent:
                 )
             if kind == "tokens per minute":
                 return (
-                    "[WARN] Groq's model/organization token-per-minute limit is active. "
-                    f"The provider reports a reset in about {wait:.0f} seconds."
+                    "Captain, Groq is temporarily rate-limited. "
+                    f"Please try again in about {wait:.0f} seconds."
                 )
             return (
                 f"[WARN] Groq {kind} is currently limiting requests. "
