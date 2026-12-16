@@ -161,7 +161,7 @@ class MainActivity : Activity() {
         castCard.addView(space(4))
         castCard.addView(label("Share your screen with FRIDAY after Android permission is granted.", 13f, 0xFF9BAEC7.toInt()))
         castCard.addView(space(12))
-        castButton = actionButton("START LIVE CAST", false) { requestLiveCast() }
+        castButton = actionButton("START LIVE CAST", false) { if (castButton.text.toString().startsWith("STOP")) stopLiveCast() else requestLiveCast() }
         castCard.addView(castButton)
         page.addView(castCard)
 
@@ -367,7 +367,7 @@ class MainActivity : Activity() {
             paint.strokeWidth = 1.2f * scale
             paint.color = if (active) 0x8869D9F4.toInt() else 0x444E7898
             canvas.drawCircle(cx, cy, radius + 28f * scale, paint)
-            paint.color = if (active) 0x5578E8FF else 0x223F7090
+            paint.color = if (active) 0x5578E8FF.toInt() else 0x223F7090
             canvas.drawCircle(cx, cy, radius + 16f * scale, paint)
             paint.style = Paint.Style.FILL
             paint.shader = RadialGradient(
