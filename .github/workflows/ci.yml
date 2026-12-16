@@ -2,7 +2,7 @@ name: FRIDAY regression checks
 
 on:
   push:
-    branches: ["main", "audit/**"]
+    branches: ["main", "audit/**", "upgrade/**"]
   pull_request:
   workflow_dispatch:
 
