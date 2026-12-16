@@ -62,3 +62,8 @@ Android displays its screen-sharing indicator while casting. Tap
 
 Optional scheduled FRIDAY alerts may use Android's Telecom notification
 mechanism, but that is separate from the direct voice-session experience.
+
+
+## Build and verification
+
+The companion debug APK is built by the GitHub Actions workflow `Build FRIDAY Android Device Companion` using JDK 17, Android SDK 35, and Gradle 8.9. A successful workflow uploads `app-debug.apk` as the `friday-device-companion-debug-apk` artifact. The APK must still be installed and exercised on a physical Android device to verify microphone routing, accessibility control, and screen casting.
