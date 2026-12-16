@@ -174,11 +174,10 @@ class TTSManager:
         elif provider == "kokoro":
             # Reuse the preloaded Kokoro worker and the common buffered playback pipeline.
             result = self._play_pipeline(provider, text, speed, gen, voice=voice)
-        elif provider == "kitten":
-            # Use KittenTTS's persistent ONNX worker and FRIDAY's interruptible player.
+        elif provider in ("kitten", "elevenlabs"):
             result = self._play_pipeline(provider, text, speed, gen, voice=voice)
         else:
-            raise RuntimeError(f"Unknown JARVIS_TTS_PROVIDER {provider!r}; choose say, edge, piper, sherpa, phonon, kokoro, or kitten.")
+            raise RuntimeError(f"Unknown JARVIS_TTS_PROVIDER {provider!r}; choose say, edge, piper, sherpa, phonon, kokoro, kitten, or elevenlabs.")
         if not result:
             raise RuntimeError(f"{provider} TTS playback failed")
         return provider
@@ -193,7 +192,7 @@ class TTSManager:
                 return True
             except Exception as exc:
                 primary_error = str(exc)
-                if _provider() in ("say", "kitten", "kokoro") and self._gen == gen:
+                if _provider() in ("say", "kitten", "kokoro", "elevenlabs") and self._gen == gen:
                     print(
                         f"[TTS WARN] Local voice unavailable; falling back to Edge TTS: "
                         f"{type(exc).__name__}: {primary_error}",
@@ -256,6 +255,9 @@ class TTSManager:
             effective_speed = max(0.5, min(2.0, base_speed * float(speed)))
             selected_voice = str(voice or os.environ.get("JARVIS_KITTEN_VOICE") or "otis_en").strip() or "otis_en"
             return synth(sentence, speed=effective_speed, voice=selected_voice)
+        if provider == "elevenlabs":
+            from voice.elevenlabs_tts import synth
+            return synth(sentence, speed=speed, voice=voice)
         from voice import sherpa_tts as st
         import soundfile as sf
         voice = os.environ.get("JARVIS_SHERPA_VOICE", "alan").strip().lower()
@@ -275,14 +277,31 @@ class TTSManager:
         spoken = to_speakable(text)
         if not spoken:
             raise ValueError("Call speech text is empty.")
-        print("[FRIDAY CALL TTS] Call-only provider=kitten; configured KittenTTS Pico (Otis).", flush=True)
+        provider = os.environ.get("JARVIS_CALL_TTS_PROVIDER", "").strip().lower() or _provider()
+        if provider not in ("elevenlabs", "kitten"):
+            provider = "kitten"
         with self._call_synth_lock:
-            base_speed = float(os.environ.get("JARVIS_KITTEN_SPEED", "0.88"))
-            effective_speed = max(0.5, min(2.0, base_speed * float(speed)))
-            selected_voice = str(os.environ.get("JARVIS_KITTEN_VOICE") or "otis_en").strip() or "otis_en"
-            path = Path(self._synth("kitten", spoken, effective_speed, voice=selected_voice))
+            try:
+                if provider == "elevenlabs":
+                    print("[FRIDAY CALL TTS] Provider=ElevenLabs cloud.", flush=True)
+                    from voice.elevenlabs_tts import synth
+                    path = Path(synth(spoken, speed=speed))
+                else:
+                    print("[FRIDAY CALL TTS] Provider=KittenTTS local.", flush=True)
+                    base_speed = float(os.environ.get("JARVIS_KITTEN_SPEED", "0.88"))
+                    effective_speed = max(0.5, min(2.0, base_speed * float(speed)))
+                    selected_voice = str(os.environ.get("JARVIS_KITTEN_VOICE") or "otis_en").strip() or "otis_en"
+                    path = Path(self._synth("kitten", spoken, effective_speed, voice=selected_voice))
+            except Exception as exc:
+                if provider != "elevenlabs":
+                    raise
+                print(f"[FRIDAY CALL TTS] ElevenLabs failed; falling back to local Kitten: {type(exc).__name__}: {exc}", flush=True)
+                base_speed = float(os.environ.get("JARVIS_KITTEN_SPEED", "0.88"))
+                effective_speed = max(0.5, min(2.0, base_speed * float(speed)))
+                selected_voice = str(os.environ.get("JARVIS_KITTEN_VOICE") or "otis_en").strip() or "otis_en"
+                path = Path(self._synth("kitten", spoken, effective_speed, voice=selected_voice))
         if not path.is_file():
-            raise RuntimeError("KittenTTS call synthesizer did not create a WAV file.")
+            raise RuntimeError(f"{provider} call synthesizer did not create a WAV file.")
         return path
 
     def _put(self, q, item, gen):
