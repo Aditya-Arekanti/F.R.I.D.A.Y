@@ -1022,13 +1022,8 @@ def handle_prompt(prompt, source="external"):
 
     prompt = prompt.strip()
 
-    if source == "voice_call":
-        prompt = (
-            "SYSTEM INSTRUCTION: You are J.A.R.V.I.S., a high-security secret agent assistant speaking over a secure phone call. "
-            "Adopt a very concise, formal, respectful, and professional secret agent tone (e.g. 'At your service, Sir.', 'Understood, proceeding immediately.'). "
-            "Keep responses extremely brief (1-2 short sentences max).\n\n"
-            f"USER MESSAGE: {prompt}"
-        )
+    # Keep the raw transcript intact for command routing. Language and tone
+    # guidance is added only at the conversational model boundary below.
 
     if not prompt:
         return None, False
@@ -1190,11 +1185,20 @@ def handle_prompt(prompt, source="external"):
 
     memory_context = get_memory_context(prompt)
 
+    language_style = (
+        "LANGUAGE AND VOICE STYLE:\\n"
+        "Reply in the same language style the user used. If they speak Telugu or mix Telugu and English, "
+        "use natural everyday Telangana Telugu-English (Teluglish), keeping common English technical words "
+        "in English. Avoid literary, archaic, overly formal or textbook Telugu. Do not translate English "
+        "technical terms unnecessarily. Address the user as Captain when it sounds natural. "
+        "For voice-call replies, keep the answer concise and conversational.\\n\\n"
+    )
     augmented_prompt = (
-        "RELEVANT MEMORY:\n\n"
-        f"{memory_context}\n\n"
-        "CURRENT USER MESSAGE:\n\n"
-        f"{prompt}"
+        language_style
+        + "RELEVANT MEMORY:\\n\\n"
+        + f"{memory_context}\\n\\n"
+        + "CURRENT USER MESSAGE:\\n\\n"
+        + prompt
     ).strip()
 
     try:
