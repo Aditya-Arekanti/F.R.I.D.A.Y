@@ -192,6 +192,10 @@ if [ "$WITH_VOICE" -eq 1 ]; then
     else
         warn "Needle CLI missing; retry after installing cactus-needle: needle download android-arm64 --out \"$ROOT\" && needle download whistle --out \"$ROOT\""
     fi
+    info "Installing offline Telugu + English speech recognition..."
+    bash "$ROOT/scripts/install_telugu_stt.sh" \
+        || warn "Telugu speech model setup failed; FRIDAY will retain the existing speech fallback. Retry: bash scripts/install_telugu_stt.sh"
+
     if [ -f "$ROOT/android-arm64/libneedle.a" ] && command -v clang++ >/dev/null 2>&1; then
         clang++ -shared -o "$ROOT/libneedle.so" \
             -Wl,--whole-archive "$ROOT/android-arm64/libneedle.a" \
