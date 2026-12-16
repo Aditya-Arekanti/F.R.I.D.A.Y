@@ -222,14 +222,18 @@ class OwnerAudioBridge:
             client.sendall(b'{"ok":true,"sample_rate":16000,"frame_bytes":640}\n')
             client.settimeout(None)
 
+            # Ignore speaker leakage briefly after playback ends. The Android
+            # mic can retain acoustic echo for several hundred milliseconds.
+            last_reply_finished = [0.0]
+
             def read_audio():
                 samples = []
                 preroll = deque(maxlen=8)
                 speech_frames = 0
                 silence_frames = 0
-                base_threshold = float(os.environ.get("JARVIS_CALL_VAD_RMS", "90"))
-                noise_floor = 80.0
-                min_speech_frames = max(12, int(os.environ.get("JARVIS_CALL_MIN_SPEECH_FRAMES", "12")))
+                # A higher floor and a 500 ms minimum reject taps, codec noise,
+                # and short echo fragments without requiring long spoken commands.
+                min_speech_frames = max(25, int(os.environ.get("JARVIS_CALL_MIN_SPEECH_FRAMES", "25")))
                 silence_limit = max(12, int(os.environ.get("JARVIS_CALL_VAD_SILENCE_FRAMES", "24")))
                 max_frames = int(15 * RATE * 2 / FRAME_BYTES)
                 frame_count = 0
@@ -249,7 +253,7 @@ class OwnerAudioBridge:
                             )
                             break
                         frames_received += 1
-                        if speaking.is_set():
+                        if speaking.is_set() or (time.monotonic() - last_reply_finished[0]) < 0.7:
                             samples.clear()
                             speech_frames = silence_frames = 0
                             preroll.clear()
@@ -257,7 +261,7 @@ class OwnerAudioBridge:
                         import numpy as np
                         pcm = np.frombuffer(frame, dtype="<i2")
                         rms = float(np.sqrt(np.mean(pcm.astype(np.float32) ** 2))) if pcm.size else 0.0
-                        threshold = float(os.environ.get("JARVIS_CALL_VAD_RMS", "90"))
+                        threshold = float(os.environ.get("JARVIS_CALL_VAD_RMS", "180"))
                         frame_count += 1
                         peak_rms = max(peak_rms, rms)
                         if rms < threshold:
@@ -505,5 +509,6 @@ class OwnerAudioBridge:
                 finally:
                     if speaking is not None:
                         speaking.clear()
+                        last_reply_finished[0] = time.monotonic()
         finally:
             path.unlink(missing_ok=True)
