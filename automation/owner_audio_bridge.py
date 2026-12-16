@@ -241,6 +241,7 @@ class OwnerAudioBridge:
                 frames_received = 0
                 stream_started = time.monotonic()
                 end_reason = "session_stopped"
+                was_speaking = False
                 try:
                     while session_running.is_set():
                         frame = self._read_exact(client, FRAME_BYTES)
@@ -253,7 +254,16 @@ class OwnerAudioBridge:
                             )
                             break
                         frames_received += 1
-                        if speaking.is_set() or (time.monotonic() - last_reply_finished[0]) < 0.7:
+                        if speaking.is_set():
+                            was_speaking = True
+                            samples.clear()
+                            speech_frames = silence_frames = 0
+                            preroll.clear()
+                            continue
+                        if was_speaking:
+                            last_reply_finished[0] = time.monotonic()
+                            was_speaking = False
+                        if (time.monotonic() - last_reply_finished[0]) < 0.7:
                             samples.clear()
                             speech_frames = silence_frames = 0
                             preroll.clear()
@@ -509,6 +519,5 @@ class OwnerAudioBridge:
                 finally:
                     if speaking is not None:
                         speaking.clear()
-                        last_reply_finished[0] = time.monotonic()
         finally:
             path.unlink(missing_ok=True)
