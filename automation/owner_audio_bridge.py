@@ -32,8 +32,13 @@ class OwnerAudioBridge:
         self.host = host
         self.port = int(port)
         root = Path(__file__).resolve().parents[1]
-        self.model_path = root / "whistle.cact"
-        self.needle = root / "android-arm64" / "needle"
+        # Prefer Shruti Telugu for natural Telugu-English code-switching.
+        # Keep the original Whistle model as a fallback for older installs.
+        telugu_model = root / "shruti-telugu.cact"
+        self.model_path = telugu_model if telugu_model.is_file() else root / "whistle.cact"
+        cactus_runtime = root / "android-arm64" / "cactus.new"
+        needle_runtime = root / "android-arm64" / "needle"
+        self.needle = cactus_runtime if cactus_runtime.is_file() else needle_runtime
         self.running = False
         self.server = None
         self.thread = None
@@ -47,7 +52,7 @@ class OwnerAudioBridge:
         if self.running:
             return self
         if not self.model_path.is_file() or not self.needle.is_file():
-            raise RuntimeError("Call audio requires whistle.cact and android-arm64/needle.")
+            raise RuntimeError("Call audio requires a speech model and an Android ARM64 Cactus runtime.")
         self._ready.clear()
         self._startup_error = None
         self.running = True
@@ -371,8 +376,11 @@ class OwnerAudioBridge:
             env = os.environ.copy()
             env["LD_LIBRARY_PATH"] = str(self.needle.parent) + ":" + env.get("LD_LIBRARY_PATH", "")
             result = subprocess.run(
-                [str(self.needle), "--model", str(self.model_path), "--audio", str(wav_path), "--audio-language", "en"],
-                capture_output=True, text=True, env=env, timeout=30,
+                command = [str(self.needle), "--model", str(self.model_path), "--audio", str(wav_path)]
+            if self.model_path.name != "shruti-telugu.cact":
+                command.extend(["--audio-language", "en"])
+            result = subprocess.run(
+                command, capture_output=True, text=True, env=env, timeout=30,
             )
             if result.returncode:
                 detail = (result.stderr or result.stdout or "")[-400:]
