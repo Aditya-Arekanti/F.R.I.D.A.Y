@@ -642,3 +642,23 @@ The Android source branch was refreshed after the December 12 integration note. 
 
 ### APK build fix
 The Android release workflow builds from `archive/android-app-source-2026-12-08`; it runs the Android unit tests and validates the APK before updating the `android-latest` release asset.
+
+
+### ElevenLabs cloud voice (optional)
+
+FRIDAY can use an ElevenLabs voice for normal speech and the direct Android voice session. This requires internet access and an ElevenLabs API key; requests consume the quota/billing allowance on the account. Keep usage limits and any auto top-up setting disabled unless you explicitly want paid usage.
+
+1. In your ElevenLabs account, choose a voice that is available to your API plan and copy its **Voice ID**.
+2. Add these entries to your private `.env` file (never commit that file):
+
+```dotenv
+JARVIS_TTS_PROVIDER=elevenlabs
+JARVIS_CALL_TTS_PROVIDER=elevenlabs
+ELEVENLABS_API_KEY=your_api_key
+ELEVENLABS_VOICE_ID=your_voice_id
+ELEVENLABS_MODEL_ID=eleven_multilingual_v2
+```
+
+3. Restart FRIDAY. To use the cloud voice for normal speech only, set `JARVIS_TTS_PROVIDER=elevenlabs`; to keep the Android voice session local, set `JARVIS_CALL_TTS_PROVIDER=kitten`.
+
+The default model is multilingual v2. Telugu-English code-switching quality depends on the selected voice/model; test a short Telugu-English phrase before relying on it. ElevenLabs failures (including quota/rate-limit errors) fall back to local KittenTTS for the Android voice bridge, and the normal speech queue falls back to Edge TTS. The API adapter supports voice selection by `ELEVENLABS_VOICE_ID`; available voices can be listed through the API only when the account plan permits them.
