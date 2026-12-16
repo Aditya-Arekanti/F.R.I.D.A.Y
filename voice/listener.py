@@ -43,8 +43,13 @@ class WhistleWakeListener:
         self.root = Path(__file__).resolve().parent
         self.runtime = self.root / "runtime"
         self.project_root = self.root.parent
-        self.model_path = self.project_root / "whistle.cact"
-        self.needle = self.project_root / "android-arm64" / "needle"
+        # Shruti Telugu handles offline Telugu + English code-switching.
+        # Keep Whistle as a compatibility fallback for existing installs.
+        telugu_model = self.project_root / "shruti-telugu.cact"
+        self.model_path = telugu_model if telugu_model.is_file() else self.project_root / "whistle.cact"
+        cactus_runtime = self.project_root / "android-arm64" / "cactus.new"
+        needle_runtime = self.project_root / "android-arm64" / "needle"
+        self.needle = cactus_runtime if cactus_runtime.is_file() else needle_runtime
         self._wake_model = None
         self._conversation_keepalive_until = 0.0
         self._conversation_keepalive_lock = threading.Lock()
@@ -112,7 +117,7 @@ class WhistleWakeListener:
         for path in (self.model_path, self.needle):
             if not path.is_file():
                 raise RuntimeError(
-                    f"Required Whistle voice file not found: {path}. "
+                    f"Required speech model or Cactus runtime not found: {path}. "
                     "Run: bash install.sh --with-voice"
                 )
         if not os.access(self.needle, os.X_OK):
@@ -181,7 +186,7 @@ class WhistleWakeListener:
                 [
                     str(self.needle), "--model", str(self.model_path),
                     "--audio", str(wav_path),
-                    "--audio-language", "en",
+                    *([] if self.model_path.name == "shruti-telugu.cact" else ["--audio-language", "en"]),
                 ],
                 capture_output=True,
                 text=True,
