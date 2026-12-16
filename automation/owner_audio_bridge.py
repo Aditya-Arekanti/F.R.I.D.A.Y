@@ -375,8 +375,7 @@ class OwnerAudioBridge:
                 output.writeframes(pcm_bytes)
             env = os.environ.copy()
             env["LD_LIBRARY_PATH"] = str(self.needle.parent) + ":" + env.get("LD_LIBRARY_PATH", "")
-            result = subprocess.run(
-                command = [str(self.needle), "--model", str(self.model_path), "--audio", str(wav_path)]
+            command = [str(self.needle), "--model", str(self.model_path), "--audio", str(wav_path)]
             if self.model_path.name != "shruti-telugu.cact":
                 command.extend(["--audio-language", "en"])
             result = subprocess.run(
