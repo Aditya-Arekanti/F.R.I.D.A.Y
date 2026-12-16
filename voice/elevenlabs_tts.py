@@ -21,7 +21,7 @@ API_ROOT = "https://api.elevenlabs.io/v1"
 def _settings(voice: str | None = None) -> tuple[str, str, str]:
     api_key = os.environ.get("ELEVENLABS_API_KEY", "").strip()
     voice_id = (voice or os.environ.get("ELEVENLABS_VOICE_ID", "")).strip()
-    model_id = os.environ.get("ELEVENLABS_MODEL_ID", "eleven_multilingual_v2").strip()
+    model_id = os.environ.get("ELEVENLABS_MODEL_ID", "eleven_v3").strip()
     if not api_key:
         raise RuntimeError("ELEVENLABS_API_KEY is not set; add it to the local .env file.")
     if not voice_id:
