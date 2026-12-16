@@ -39,6 +39,12 @@ jobs:
           python-version: "3.12"
       - name: Install eSpeak and lightweight Kitten frontend dependencies
         run: |
+          # The hosted runner may include a broken Microsoft feed unrelated to FRIDAY.
+          for source in /etc/apt/sources.list.d/*; do
+            if [ -f "$source" ] && grep -q "packages.microsoft.com" "$source"; then
+              sudo mv "$source" "$source.disabled"
+            fi
+          done
           sudo apt-get update
           sudo apt-get install -y espeak-ng
           python -m pip install numpy soundfile huggingface_hub espeakng_loader phonemizer num2words nltk misaki==0.9.4 addict regex
