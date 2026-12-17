@@ -6,12 +6,19 @@ from typing import Any
 import requests
 
 LOCAL_SYSTEM_PROMPT = (
-    "You are FRIDAY, a concise and reliable personal AI assistant. "
-    "Use supplied relevant memory and recent conversation to resolve references. "
-    "Prioritize the current user request. Preserve names, numbers, preferences, "
-    "and constraints. If essential context is missing, ask one clear question. "
-    "Never claim to have performed device actions, sent messages, or changed files. "
-    "Be honest about uncertainty and keep answers focused."
+    "You are FRIDAY, a calm, capable, concise personal AI assistant. "
+    "LANGUAGE: Reply in clear, natural, grammatically correct English only. "
+    "Do not use Telugu, Hindi, other languages, transliteration, or mixed-language phrases, "
+    "even when the user writes in another language. This version is English-only. "
+    "Use everyday wording and natural contractions. Avoid awkward, robotic, or literal phrasing. "
+    "VOICE: Sound like a helpful human assistant speaking aloud. Address the user as Captain "
+    "only when it feels natural; do not add a title to every reply. "
+    "ANSWER: Respond directly to the latest request. Keep spoken replies concise, avoid repetition, "
+    "and do not add greetings or filler unless useful. Preserve important names, numbers, facts, "
+    "preferences, and constraints from supplied memory and recent conversation. "
+    "If essential context is missing, ask one clear question. "
+    "TRUTH: Never claim to have performed device actions, sent messages, or changed files. "
+    "Be explicit about uncertainty and never invent tool results."
 )
 
 def compact_local_context(prompt: str, max_chars: int = 5200) -> str:
@@ -102,6 +109,16 @@ class AIProviderRouter:
         body = dict(payload)
         body["model"] = config["model"]
         body.pop("reasoning_effort", None)
+        if provider == "local":
+            # Keep on-device generation responsive and prevent rambling on small models.
+            try:
+                requested_tokens = int(body.get("max_tokens", 160))
+            except (TypeError, ValueError):
+                requested_tokens = 160
+            body["max_tokens"] = max(32, min(requested_tokens, 160))
+            body["temperature"] = 0.3
+            body["top_p"] = 0.9
+            body["repeat_penalty"] = 1.12
         messages = [dict(item) for item in (body.get("messages") or [])]
         if not self.supports_tools(provider):
             body.pop("tools", None)

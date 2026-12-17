@@ -29,6 +29,28 @@ class AIProviderTests(unittest.TestCase):
         config = AIProviderRouter({"JARVIS_AI_PROVIDER": "local"}).config("local")
         self.assertEqual(config["model"], "jarvis-lfm")
 
+    def test_local_fallback_uses_english_only_and_bounded_generation(self):
+        router = AIProviderRouter({"JARVIS_AI_PROVIDER": "local"})
+        fake = type("Response", (), {"status_code": 200})()
+        with patch("agents.ai_provider.requests.post", return_value=fake) as post:
+            router.post({
+                "model": "ignored",
+                "max_tokens": 512,
+                "temperature": 0.8,
+                "messages": [
+                    {"role": "system", "content": "Speak Telugu."},
+                    {"role": "user", "content": "CURRENT USER REQUEST:\nSay hello."},
+                ],
+            })
+        body = post.call_args.kwargs["json"]
+        system = body["messages"][0]["content"]
+        self.assertIn("English only", system)
+        self.assertIn("Do not use Telugu", system)
+        self.assertEqual(body["max_tokens"], 160)
+        self.assertEqual(body["temperature"], 0.3)
+        self.assertEqual(body["top_p"], 0.9)
+        self.assertEqual(body["repeat_penalty"], 1.12)
+
     def test_omniroute_is_available_but_chat_only(self):
         router = AIProviderRouter({
             "JARVIS_AI_PROVIDER": "omniroute",
